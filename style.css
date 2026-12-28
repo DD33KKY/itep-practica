@@ -47,3 +47,7 @@ button.item .mut{font-size:15px}
 .resumen{font-size:19px;line-height:1.6}
 .sub{margin:14px 0 2px}
 .guia h2{margin-top:4px}.guia p{font-size:18px}
+
+/* PATH-1: lección diaria */
+.pasos{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 0;font-size:16px}.pasos .ahora{font-weight:700;color:var(--pri)}
+.dia{font-size:18px}.dia .pasos{margin:10px 0}
