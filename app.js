@@ -57,9 +57,11 @@
   var BANKTXT = {}; D.banco.forEach(function (b) { BANKTXT[norm(b.q)] = 1; });
   function vistaHoy(id) { return ST.hoyIds.indexOf(id) >= 0; }
   function copiar(q) { var c = JSON.parse(JSON.stringify(q)); return c; }
-  function elegir(tema, n, regla, soloNuevas, yaTextos) {
+  /* FIX-A32 (M2): FUERA = preguntas del banco que son de otro tema (futuro, presente perfecto, was/were en T6). Solo se saltan en la lección diaria (sinFuera=true); el banco y las claves no cambian. */
+  var FUERA = {"B-T4-004":1,"B-T4-008":1,"B-T4-009":1,"B-T4-010":1,"B-T4-019":1,"B-T4-027":1,"B-T4-029":1,"B-T4-034":1,"B-T5-015":1,"B-T5-023":1,"B-T5-039":1,"B-T5-040":1,"B-T6-001":1};
+  function elegir(tema, n, regla, soloNuevas, yaTextos, sinFuera) {
     var out = [], usados = {}, txt = yaTextos || {};
-    var banco = D.banco.filter(function (q) { return q.tema === tema && !vistaHoy(q.id); });
+    var banco = D.banco.filter(function (q) { return q.tema === tema && !vistaHoy(q.id) && !(sinFuera && FUERA[q.id]); });
     var nuevas = shuf(banco.filter(function (q) { return !ST.vistas[q.id]; })), viejas = soloNuevas ? [] : shuf(banco.filter(function (q) { return ST.vistas[q.id]; }));
     var pool = nuevas.concat(viejas), genOk = !!G.REGLAS[tema];
     var nGen = genOk ? (regla ? Math.min(6, n) : Math.ceil(n / 2)) : 0;
@@ -77,7 +79,7 @@
     if (out.length < n) {
       var cand = {}, lista = [], fall = {};
       ST.errores.forEach(function (e) { fall[e.id] = 1; });
-      D.banco.forEach(function (x) { if (x.tema === tema && !usados[x.id]) cand[x.id] = x; });
+      D.banco.forEach(function (x) { if (x.tema === tema && !usados[x.id] && !(sinFuera && FUERA[x.id])) cand[x.id] = x; });
       if (genOk) for (i = 0; i < 3000; i++) { q = G.make(tema, null, R); if (q && !usados[q.id] && !cand[q.id] && !BANKTXT[norm(q.q)]) cand[q.id] = q; }
       Object.keys(cand).forEach(function (k) { if (!txt[textoClave(cand[k])]) lista.push(cand[k]); });
       lista = shuf(lista).sort(function (a, b) { var fa = fall[a.id] ? 0 : 1, fb = fall[b.id] ? 0 : 1; if (fa !== fb) return fa - fb; return (ST.vistas[a.id] || 0) - (ST.vistas[b.id] || 0); });
@@ -432,7 +434,7 @@
   /* ---------- arranque ---------- */
   $("#atras").addEventListener("click", atras);
   aplicarTema();
-  window.ITEP = { ocupado: function (v) { if (v !== undefined) corriendo = !!v; return corriendo; }, HK: HK, setHome: function (f) { homeF = f; }, diaHoy: diaHoy, guardar: guardar, armar: armar, ir: ir, div: div, btn: btn, esc: esc, hoy: hoy, addDias: addDias, TN: TN, vCorrida: vCorrida, vHome: vHome, vResultados: vResultados, vJson: vJson, vDictado: vDictado, vEscribir: vEscribir, vErrores: vErrores, vLeccion: vLeccion, erroresVencidos: erroresVencidos, copiarTexto: copiarTexto, vistaHoy: vistaHoy, nuevo: nuevo, conTexto: conTexto, addBanco: function (l) { var ids = {}; D.banco.forEach(function (b) { ids[b.id] = 1; }); var n = 0; l.forEach(function (q) { if (!ids[q.id]) { D.banco.push(q); BANKTXT[norm(q.q)] = 1; ids[q.id] = 1; n++; } }); if (n) contCargado = true; return n; }, ST: function () { return ST; }, elegir: elegir, finalizar: finalizar, mediciones: mediciones, home: home, texto: function () { return textoResultados(); }, importarIds: importarIds, KEY: KEY };
+  window.ITEP = { FUERA: FUERA, ocupado: function (v) { if (v !== undefined) corriendo = !!v; return corriendo; }, HK: HK, setHome: function (f) { homeF = f; }, diaHoy: diaHoy, guardar: guardar, armar: armar, ir: ir, div: div, btn: btn, esc: esc, hoy: hoy, addDias: addDias, TN: TN, vCorrida: vCorrida, vHome: vHome, vResultados: vResultados, vJson: vJson, vDictado: vDictado, vEscribir: vEscribir, vErrores: vErrores, vLeccion: vLeccion, erroresVencidos: erroresVencidos, copiarTexto: copiarTexto, vistaHoy: vistaHoy, nuevo: nuevo, conTexto: conTexto, addBanco: function (l) { var ids = {}; D.banco.forEach(function (b) { ids[b.id] = 1; }); var n = 0; l.forEach(function (q) { if (!ids[q.id]) { D.banco.push(q); BANKTXT[norm(q.q)] = 1; ids[q.id] = 1; n++; } }); if (n) contCargado = true; return n; }, ST: function () { return ST; }, elegir: elegir, finalizar: finalizar, mediciones: mediciones, home: home, texto: function () { return textoResultados(); }, importarIds: importarIds, KEY: KEY };
   home();
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(function () { });
 })();

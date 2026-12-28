@@ -1,5 +1,5 @@
 /* generado por build_app.py (PATH-1: red primero con caida a cache; cache primero solo para audio e iconos) */
-const V='itep-iphone-507a39838c';
+const V='itep-iphone-82727d6755';
 const ARCH=["./", "index.html", "app.js", "juego.js", "gen.js", "datos.js", "contenido.js", "style.css", "manifest.webmanifest", "icon-180.png", "icon-512.png", "audio/d01.mp3", "audio/d02.mp3", "audio/d03.mp3", "audio/d04.mp3", "audio/d05.mp3", "audio/d06.mp3", "audio/d07.mp3", "audio/d08.mp3", "audio/d09.mp3", "audio/d10.mp3"];
 const ESPERA=3000;
 const RED=/(^|\/)(index\.html|app\.js|juego\.js|gen\.js|datos\.js|contenido\.js|style\.css|sw\.js|manifest\.webmanifest)$/;

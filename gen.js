@@ -396,7 +396,7 @@
     var p = pick(r, PT), st = pick(r, STEM[p[2]]);
     var O3 = ["in", "on", "at", "to"].map(function (o) { var ok = o === p[1]; return { t: o, ok: ok, es: { in: "en", on: "en / el", at: "en / a", to: "a / hacia" }[o], exp: ok ? "Sí: " + { at: "«at» va con horas y puntos exactos", on: "«on» va con días, fechas y superficies", in: "«in» va con meses, años, partes del día y lugares grandes o cerrados" }[o] + ": " + o + " " + p[0] + "." : expPrep(o, p[0], p[2]) }; });
     // 'to' como distractor solo con lugares; para tiempo se sustituye por una preposición distinta
-    return mk("T6", "prep", "prep|" + p[0] + "|" + st[0], st[0] + p[0] + st[1].replace(/^\. $/, "."), st[2] + p[3] + ".", O3, { regla: "prep", kind: p[2], correct: p[1], w: p[0] });
+    return mk("T6", "prep", "prep|" + p[0] + "|" + st[0], st[0] + p[0] + st[1].replace(/^\. $/, "."), st[2] + "___ " + p[3] + ".", O3, { regla: "prep", kind: p[2], correct: p[1], w: p[0] });
   }
 
   G.LEX = { PLU: PLU, V4: V4, UNC: UNC, UINC: UINC, AAN: AAN, COUNT: COUNT };

@@ -260,7 +260,11 @@
   function rr() {
     var g = G(); if (!g.ruta || typeof g.ruta !== "object") g.ruta = {}; var r = g.ruta;
     if (!r.hechos || typeof r.hechos !== "object") r.hechos = {}; if (!r.en || typeof r.en !== "object") r.en = {};
-    if (!r.ini) r.ini = Math.max(1, Math.min(24, diaCal()));
+    if (!r.ini) {
+      /* FIX-A32 (M3): un guardado anterior a PATH-1 (con vistas, historial o dia>1) ya hizo los días 1 a 3 en el PC: la ruta empieza en el Día 4 (opcional hasta el día de hoy). */
+      var s0 = ST(), viejo = (s0.dia > 1) || Object.keys(s0.vistas || {}).length > 0 || (s0.hist || []).length > 0;
+      if (viejo && diaCal() > 4) { r.ini = 4; r.prev = 1; } else r.ini = Math.max(1, Math.min(24, diaCal()));
+    }
     return r;
   }
   function diaRuta() { var r = rr(), n = Math.max(1, diaCal()); if (r.forz && r.forz.f === I.hoy()) n = r.forz.n; return Math.min(n, 25); }
@@ -282,7 +286,7 @@
   function pantallasTema(t, p) {
     var s = seccionesTema(t), mid = Math.ceil(s.core.length / 2), sel = p === "A" ? s.core.slice(0, mid) : s.core.slice(mid);
     if (!sel.length) sel = s.core;
-    var pan = sel.map(function (x) { return x.h; });
+    var pan = sel.map(function (x) { return (t === "T5" && p === "A") ? x.h.replace("1. Antes de empezar: adjetivos", "1. Hoy: posesivos. Antes, una idea corta sobre adjetivos") : x.h; });
     if (s.gl) { if (pan.length < 2) pan.push(s.gl); else pan[pan.length - 1] += s.gl; }
     while (pan.length > 3) { var u = pan.pop(); pan[pan.length - 1] += u; }
     return pan;
@@ -300,17 +304,17 @@
     I.diaHoy(); var r = rr(), e = r.en[n] || (r.en[n] = {});
     if (e.q && e.q.length === 10) return e.q;
     var lst;
-    if (PD[n]) { var t = PD[n][0], reg = REGDIA[n] || (window.Gen.REGLAS[t] ? window.Gen.REGLAS[t][0].id : null); lst = I.armar(function () { return I.elegir(t, 10, reg, true); }); }
+    if (PD[n]) { var t = PD[n][0], reg = REGDIA[n] || (window.Gen.REGLAS[t] ? window.Gen.REGLAS[t][0].id : null); lst = I.armar(function () { return I.elegir(t, 10, reg, true, undefined, true); }); }
     else {
       var ts = sh(temasMz(n)), base = Math.floor(10 / ts.length), ex = 10 - base * ts.length;
-      lst = I.armar(function () { var l = [], tx = {}; ts.forEach(function (x, i) { l = l.concat(I.elegir(x, base + (i < ex ? 1 : 0), null, false, tx)); }); return l; });
+      lst = I.armar(function () { var l = [], tx = {}; ts.forEach(function (x, i) { l = l.concat(I.elegir(x, base + (i < ex ? 1 : 0), null, false, tx, true)); }); return l; });
     }
     e.q = lst; var ks = Object.keys(r.en); if (ks.length > 3) ks.sort(function (a, b) { return a - b; }).slice(0, ks.length - 3).forEach(function (k) { if (+k !== n) delete r.en[k]; });
     I.guardar(); return lst;
   }
-  function barraPasos(paso, hecho) {
+  function barraPasos(paso, hecho, rep) {
     var d = document.createElement("div"); d.className = "pasos";
-    d.innerHTML = ["Leer", "Practicar", "Resumen"].map(function (x, i) { return "<span" + (i === paso ? " class='ahora'" : "") + ">" + (hecho || i < paso ? "✅" : "⬜") + " " + (i + 1) + ". " + x + "</span>"; }).join("");
+    d.innerHTML = (rep ? ["Repasar", "Practicar", "Resumen"] : ["Leer", "Practicar", "Resumen"]).map(function (x, i) { return "<span" + (i === paso ? " class='ahora'" : "") + ">" + (hecho || i < paso ? "✅" : "⬜") + " " + (i + 1) + ". " + x + "</span>"; }).join("");
     return d;
   }
   function rutaFlujo(el, n) {
@@ -318,12 +322,12 @@
     if (tp === "tema") { pant = pantallasTema(PD[n][0], PD[n][1]); titulo = "Día " + n + " · " + nTema(PD[n][0]); }
     else {
       var ts = temasMz(n);
-      pant = ["<h3>Hoy: repaso mezclado</h3><p>" + (MZ[n] ? MZ[n].x : ES[n].x) + "</p><p>Vas a practicar <b>10 preguntas</b> de estos temas:</p><ul>" + ts.map(function (x) { return "<li>" + I.esc(nTema(x)) + "</li>"; }).join("") + "</ul><p class='mut'>Si fallas una, la app te la vuelve a poner más adelante.</p>"];
+      pant = ["<h3>" + (ES[n] ? "Repaso corto (opcional)" : "Hoy: repaso mezclado") + "</h3><p>" + (MZ[n] ? MZ[n].x : ES[n].x) + "</p><p>Vas a practicar <b>10 preguntas</b> de estos temas:</p><ul>" + ts.map(function (x) { return "<li>" + I.esc(nTema(x)) + "</li>"; }).join("") + "</ul><p class='mut'>Si fallas una, la app te la vuelve a poner más adelante.</p>"];
       titulo = "Día " + n + " · repaso";
     }
     I.ocupado(true);
     function leer(i) {
-      el.innerHTML = ""; window.scrollTo(0, 0); el.appendChild(barraPasos(0, false));
+      el.innerHTML = ""; window.scrollTo(0, 0); el.appendChild(barraPasos(0, false, tp !== "tema"));
       I.div("mut", titulo + " · pantalla " + (i + 1) + " de " + pant.length, el);
       I.div("card", pant[i], el);
       if (i + 1 < pant.length) I.btn("Siguiente", "pri blk", function () { leer(i + 1); }, el);
@@ -339,7 +343,7 @@
     function resumen(el2, res, o, lst) {
       var lis = tp === "tema" ? RES[n] : ["Repasaste: " + temasMz(n).map(nTema).join("; ") + "."];
       r.hechos[n] = { f: I.hoy(), ok: res.ok, n: res.n }; delete r.en[n]; I.guardar();
-      el2.innerHTML = ""; window.scrollTo(0, 0); el2.appendChild(barraPasos(3, true));
+      el2.innerHTML = ""; window.scrollTo(0, 0); el2.appendChild(barraPasos(3, true, tp !== "tema"));
       I.div("card", "<h2>Hoy aprendiste...</h2><ul>" + lis.map(function (x) { return "<li>" + I.esc(x) + "</li>"; }).join("") + "</ul>", el2);
       resultado(el2, res, o, res.ok < res.n ? "" : "<p>¡Sin errores!</p>");
       I.btn("Jugar ahora <small class='mut'>(5 preguntas)</small>", "pri blk", jugarAhora, el2);
@@ -348,7 +352,7 @@
     if (e.leido && e.q) practicar(); else leer(0);
   }
   function otraPractica(t) {
-    I.diaHoy(); var lst = I.armar(function () { return I.elegir(t, 10, null, false); });
+    I.diaHoy(); var lst = I.armar(function () { return I.elegir(t, 10, null, false, undefined, true); });
     I.ir(function (e) { I.vCorrida(e, { titulo: I.TN[t], lista: lst, tema: t, regla: null, tipo: "practica" }); }, I.TN[t]);
   }
   function pasarSiguiente() {
@@ -365,21 +369,25 @@
     else h = "<b>Hoy: " + (n < 24 ? "Día " + n + " de 23 · " : "") + I.esc(ES[n].n) + "</b><br><span class='mut'>" + I.esc(ES[n].x) + "</span>";
     if (r.forz && r.forz.f === I.hoy()) h += "<br><span class='mut'>(Pasaste al día siguiente. Mañana la app vuelve a seguir las fechas.)</span>";
     c = I.div("card dia", h, el);
-    if (tp === "tema" || tp === "mezcla") { var p = barraPasos(0, hecho); if (!hecho && (e.leido || e.q)) p.innerHTML = p.innerHTML.replace("⬜", "✅"); c.appendChild(p); }
+    if (tp === "tema" || tp === "mezcla") { var p = barraPasos(0, hecho, tp === "mezcla"); if (!hecho && (e.leido || e.q)) p.innerHTML = p.innerHTML.replace("⬜", "✅"); c.appendChild(p); }
     if (hayLeccion(n)) {
       if (hecho) I.div("mut", "✅ Lección de hoy hecha: " + r.hechos[n].ok + " de " + r.hechos[n].n + " aciertos. ¡Bien!", c);
-      else I.btn(e.leido || e.q ? "Seguir la lección de hoy" : (tp === "esp+" ? "Hacer un repaso corto de hoy" : "Empezar la lección de hoy"), "pri blk grande", function () { I.ir(function (x) { rutaFlujo(x, n); }, "Lección de hoy"); }, c);
-      if (tp === "tema") I.btn("Hacer otra práctica de este tema", "blk", function () { otraPractica(PD[n][0]); }, c);
-      if (n < 24) I.btn("Pasar al día siguiente", "blk", pasarSiguiente, c);
-    } else if (n < 24) I.btn("Pasar al día siguiente", "blk", pasarSiguiente, c);
+      else I.btn(e.leido || e.q ? (tp === "tema" ? "Seguir la lección de hoy" : "Seguir el repaso de hoy") : (tp === "esp+" ? "Hacer un repaso corto de hoy" : tp === "mezcla" ? "Empezar el repaso de hoy" : "Empezar la lección de hoy"), "pri blk grande", function () { I.ir(function (x) { rutaFlujo(x, n); }, "Lección de hoy"); }, c);
+      if (tp === "tema") { I.btn("Hacer otra práctica de este tema", "blk", function () { otraPractica(PD[n][0]); }, c); I.div("mut", "Son 10 preguntas más del tema. No cuenta como la lección de hoy.", c); }
+      if (n < 23) I.btn("Pasar al día siguiente", "blk", pasarSiguiente, c);
+    } else if (n < 23) I.btn("Pasar al día siguiente", "blk", pasarSiguiente, c);
     var k = perdido();
     if (k && k !== n) I.btn("Ponerme al día con el día que me faltó <small class='mut'>(Día " + k + " · " + I.esc(nTema(PD[k][0])) + ", parte " + PD[k][1] + ")</small>", "blk", function () { I.ir(function (x) { rutaFlujo(x, k); }, "Día " + k); }, c);
+    if (k && k !== n && r.prev && k <= 5) {
+      I.div("mut", "Opcional. Si ya hiciste este día en el computador, puedes saltarlo con «Pasar al día siguiente».", c);
+      I.btn("Ya hice el Día " + k + " en el computador <small class='mut'>(no mostrar más)</small>", "blk", function () { r.hechos[k] = { f: I.hoy(), ok: 0, n: 0, pc: 1 }; I.guardar(); I.home(); }, c);
+    }
   }
   function vInicio(el) {
     I.diaHoy(); migrar(); seg = 0;
     tarjetaHoy(el);
     var m = mision(), n = diasAlExamen(), ne = rescateQs(999).length;
-    I.div("card resumen", "<b>Hoy llevas " + (m.a + m.b + m.c) + " de 3 retos</b><br>Racha: <b>" + racha() + "</b> día(s) seguido(s)<br>" + (ne ? "Tienes <b>" + ne + "</b> " + (ne === 1 ? "error" : "errores") + " para repasar hoy<br>" : "") + (n > 0 ? "Faltan <b>" + n + "</b> días para el examen" : n === 0 ? "<b>¡Hoy es el examen! Tú puedes.</b>" : "El examen ya pasó"), el);
+    I.div("card resumen", "<b>Hoy llevas " + (m.a + m.b + m.c) + " de 3 retos</b><br>Racha: <b>" + racha() + "</b> día(s) seguido(s)<br>" + (ne ? "Tienes <b>" + ne + "</b> " + (ne === 1 ? "error" : "errores") + " para repasar hoy<br>" : "") + (n > 0 ? "Faltan <b>" + n + "</b> " + (n === 1 ? "día" : "días") + " para el examen" : n === 0 ? "<b>¡Hoy es el examen! Tú puedes.</b>" : "El examen ya pasó"), el);
     I.div("sub", "<b>Después, para jugar un rato:</b>", el);
     I.btn("<span class='gran'>Jugar ahora</span><small>5 preguntas · la app elige la mejor para ti</small>", "pri blk grande", jugarAhora, el);
     I.div("sub", "<b>O elige cuánto tiempo tienes:</b>", el);
