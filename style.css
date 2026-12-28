@@ -33,3 +33,4 @@ textarea{min-height:120px}
 .chk{display:flex;gap:10px;align-items:center;min-height:48px}.chk input{width:44px;height:44px;min-width:44px;margin:0}
 .aviso{background:var(--malbg);border:1px solid var(--mal);border-radius:10px;padding:8px;font-size:15px}
 .flip{font-size:22px;text-align:center;padding:18px 8px}
+.tiempo{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.tiempo button{text-align:center;min-height:72px;font-size:18px;padding:8px 4px}.verbar{position:sticky;top:0;z-index:9;margin:0;border-radius:0}.verbar button{display:block;width:100%;margin-top:6px}

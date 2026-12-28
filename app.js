@@ -2,9 +2,9 @@
 (function () {
   "use strict";
   var D = window.DATOS, G = window.Gen, KEY = "itep_iphone_v1";
-  var INT = [1, 3, 7, 14];
+  var INT = [1, 2, 4, 7], FIN = "2027-01-14";   // GAME-1: repaso ajustado al examen (15-ene-2027); nada vence despues del 14-ene
   var TN = { T1: "Tema 1: to be", T2: "Tema 2: artículos y plurales", T3: "Tema 3: presente simple", T4: "Tema 4: pasado simple", T5: "Tema 5: posesivos y 's", T6: "Tema 6: preposiciones y wh", VOC: "Vocabulario", REA: "Lectura" };
-  var RN = { mm: "much / many / some / any", plural: "plurales", art: "a / an / the / (nada)", cont: "incontables", be: "am / is / are", ps: "presente simple", pas: "pasado simple", pos: "posesivos", prep: "in / on / at / to", wh: "What / Who / Where / When" };
+  var RN = { mm: "much / many / some / any", plural: "plurales", art: "a / an / the / (nada)", cont: "incontables", be: "am / is / are", ps: "presente simple", pas: "pasado simple", pos: "posesivos", prep: "in / on / at / to", wh: "What / Who / Where / When", voc: "palabras nuevas", rea: "leer y entender" };
   var BLQ = [{ k: "repaso", m: 5, n: "Repaso de errores" }, { k: "tema", m: 25, n: "Lección y práctica del tema de hoy" }, { k: "escribir", m: 10, n: "Escribir o hablar (consigna de hoy)" }, { k: "cierre", m: 20, n: "Test de cierre (preguntas nuevas)" }];
   var $ = function (s) { return document.querySelector(s); };
   function p2(n) { return n < 10 ? "0" + n : "" + n; }
@@ -12,6 +12,10 @@
   function hoy() { return fechaDe(new Date()); }
   function addDias(f, n) { var d = new Date(f + "T12:00:00"); d.setDate(d.getDate() + n); return fechaDe(d); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function venceEn(n) { var d = addDias(hoy(), n); return (hoy() <= FIN && d > FIN) ? FIN : d; }
+  var contCargado = false;   // true cuando contenido.js (VOC/REA nuevos) ya se mezclo en el banco
+  function TSEL() { return ["T1", "T2", "T3", "T4", "T5", "T6"].concat(contCargado ? ["VOC", "REA"] : []); }
+  function conTexto(q) { if (q && !q.texto && q.id) { var b = D.banco.filter(function (x) { return x.id === q.id; })[0]; if (b && b.texto) { q.texto = b.texto; q.texto_es = b.texto_es; } if (b && b.palabra && !q.palabra) q.palabra = b.palabra; } return q; }
   function newRng() { var a = new Uint32Array(1); try { crypto.getRandomValues(a); } catch (e) { a[0] = (Math.random() * 4294967295) >>> 0; } return G.mul(a[0] ^ (Date.now() & 0xffffffff)); }
   var R = newRng();
   function shuf(a) { return G.shuf(R, a); }
@@ -25,7 +29,7 @@
     return nuevo();
   }
   var ST = cargar();
-  function guardar() { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { memOnly = true; } }
+  function guardar() { try { var j = JSON.stringify(ST); if (j.length > 1500000) { ST.hist = ST.hist.slice(-30); j = JSON.stringify(ST); } localStorage.setItem(KEY, j); } catch (e) { memOnly = true; } }   // tope de tamano del estado
   function diaHoy() {
     var h = hoy();
     if (ST.hoyF !== h) { ST.hoyF = h; ST.hoyIds = []; ST.sets = {}; }
@@ -37,8 +41,8 @@
     var tema = null, mejor = 2;
     var a2 = acc(ST.stats.T2);
     if (a2 === null || (ST.stats.T2.n < 5) || a2 < 0.6) tema = "T2";
-    else { ["T1", "T2", "T3", "T4", "T5", "T6"].forEach(function (t) { var a = acc(ST.stats[t]); if (a !== null && ST.stats[t].n >= 5 && a < mejor) { mejor = a; tema = t; } }); if (mejor >= 0.6 || !tema) tema = ["T1", "T2", "T3", "T4", "T5", "T6"][(ST.dia + 1) % 6]; }
-    var regs = { T1: ["be"], T2: ["mm", "plural", "art", "cont"], T3: ["ps"], T4: ["pas"], T5: ["pos"], T6: ["prep", "wh"] }[tema], reg = regs[0], peor = 2;
+    else { TSEL().forEach(function (t) { var a = acc(ST.stats[t]); if (a !== null && ST.stats[t].n >= 5 && a < mejor) { mejor = a; tema = t; } }); if (mejor >= 0.6 || !tema) tema = TSEL()[(ST.dia + 1) % TSEL().length]; }
+    var regs = { T1: ["be"], T2: ["mm", "plural", "art", "cont"], T3: ["ps"], T4: ["pas"], T5: ["pos"], T6: ["prep", "wh"], VOC: ["voc"], REA: ["rea"] }[tema], reg = regs[0], peor = 2;
     if (tema === "T2") { var am = acc(ST.reglas.mm); if (am === null || ST.reglas.mm.n < 3 || am < 0.8) reg = "mm"; else { regs.forEach(function (r) { var a = acc(ST.reglas[r]); if (a === null) a = -1; if (a < peor) { peor = a; reg = r; } }); } }
     else { regs.forEach(function (r) { var a = acc(ST.reglas[r]); if (a === null) a = -1; if (a < peor) { peor = a; reg = r; } }); }
     return { tema: tema, regla: reg };
@@ -67,7 +71,7 @@
       if (!q || usados[q.id] || BANKTXT[norm(q.q)] || vistaHoy(q.id) || txt[textoClave(q)] || (soloNuevas && ST.vistas[q.id])) continue;
       usados[q.id] = 1; txt[textoClave(q)] = 1; out.push(q);
     }
-    for (i = 0; i < pool.length && out.length < n; i++) { q = copiar(pool[i]); if (txt[textoClave(q)]) continue; txt[textoClave(q)] = 1; out.push(q); }
+    for (i = 0; i < pool.length && out.length < n; i++) { q = copiar(pool[i]); if (txt[textoClave(q)] || (q.palabra && txt["P|" + q.palabra])) continue; txt[textoClave(q)] = 1; if (q.palabra) txt["P|" + q.palabra] = 1; out.push(q); }
     // si el banco y el generador no alcanzan (VOC / REA): repetir las ya vistas hoy, avisando
     // reciclaje (PUB-1): si ya no quedan nuevas, repetir primero las falladas y luego las vistas hace más tiempo (banco + generadas)
     if (out.length < n) {
@@ -77,7 +81,7 @@
       if (genOk) for (i = 0; i < 3000; i++) { q = G.make(tema, null, R); if (q && !usados[q.id] && !cand[q.id] && !BANKTXT[norm(q.q)]) cand[q.id] = q; }
       Object.keys(cand).forEach(function (k) { if (!txt[textoClave(cand[k])]) lista.push(cand[k]); });
       lista = shuf(lista).sort(function (a, b) { var fa = fall[a.id] ? 0 : 1, fb = fall[b.id] ? 0 : 1; if (fa !== fb) return fa - fb; return (ST.vistas[a.id] || 0) - (ST.vistas[b.id] || 0); });
-      for (i = 0; i < lista.length && out.length < n; i++) { q = copiar(lista[i]); q.repetida = true; txt[textoClave(q)] = 1; usados[q.id] = 1; out.push(q); }
+      for (i = 0; i < lista.length && out.length < n; i++) { q = copiar(lista[i]); if (q.palabra && txt["P|" + q.palabra]) continue; if (q.palabra) txt["P|" + q.palabra] = 1; q.repetida = true; txt[textoClave(q)] = 1; usados[q.id] = 1; out.push(q); }
     }
     return out;
   }
@@ -119,8 +123,9 @@
   var vista = null, pila = [];
   function ir(f, titulo, sinPila) { if (vista && !sinPila) pila.push(vista); vista = { f: f, t: titulo }; pintar(); }
   function atras() { var v = pila.pop(); if (v) { vista = v; pintar(); } else home(); }
-  function pintar() { $("#titulo").textContent = vista.t; $("#atras").hidden = vista.f === home; $("#app").innerHTML = ""; window.scrollTo(0, 0); vista.f($("#app")); }
-  function home() { pila = []; vista = { f: vHome, t: "iTEP diario" }; pintar(); }
+  function pintar() { $("#titulo").textContent = vista.t; $("#atras").hidden = vista.f === homeF; $("#app").innerHTML = ""; window.scrollTo(0, 0); vista.f($("#app")); }
+  var homeF = vHome;
+  function home() { pila = []; vista = { f: homeF, t: "iTEP diario" }; pintar(); }
   function btn(txt, cls, fn, el) { var b = document.createElement("button"); b.className = cls || ""; b.innerHTML = txt; b.addEventListener("click", fn); if (el) el.appendChild(b); return b; }
   function div(cls, html, el) { var d = document.createElement("div"); d.className = cls || ""; if (html != null) d.innerHTML = html; if (el) el.appendChild(d); return d; }
 
@@ -146,7 +151,7 @@
     btn("🃏 Tarjetas", "", function () { ir(function (e) { vEscribir(e, "tarjetas"); }, "Tarjetas"); }, g);
     btn("🎧 Dictado", "", function () { ir(vDictado, "Dictado"); }, g);
     btn("📈 Resultados", "", function () { ir(vResultados, "Resultados"); }, g);
-    btn("Otro día diferente", "pri blk", function () { ST.dia++; ST.plan = { fecha: hoy(), hechos: {}, foco: calcFoco() }; if (ST.plan.foco.tema === (f.tema) && ST.plan.foco.regla === f.regla) { var rs = (G.REGLAS[f.tema] || []).map(function (x) { return x.id; }); ST.plan.foco.regla = rs[(rs.indexOf(f.regla) + 1) % rs.length]; } guardar(); home(); }, el);
+    btn("Otro día diferente", "pri blk", function () { ST.dia++; ST.plan = { fecha: hoy(), hechos: {}, foco: calcFoco() }; if (ST.plan.foco.tema === (f.tema) && ST.plan.foco.regla === f.regla) { var rs = (G.REGLAS[f.tema] || []).map(function (x) { return x.id; }); if (rs.length) ST.plan.foco.regla = rs[(rs.indexOf(f.regla) + 1) % rs.length]; } guardar(); home(); }, el);
     div("mut", "«Otro día diferente» empieza un día nuevo: preguntas y orden de opciones nuevos. Si fallas un tema, se sigue repitiendo con ejercicios distintos.", el);
     btn("☾ Modo oscuro: " + (ST.conf.oscuro ? "sí" : "no"), "blk", function () { ST.conf.oscuro = !ST.conf.oscuro; aplicarTema(); guardar(); home(); }, el);
   }
@@ -168,17 +173,17 @@
     ir(function (e) { vCorrida(e, { titulo: TN[t], lista: lst, tema: t, regla: regla, tipo: "practica" }); }, TN[t]);
   }
   function vCierre(el) {
-    var f = foco(), partes = [[f.tema, 6]], resto = shuf(["T1", "T2", "T3", "T4", "T5", "T6"].filter(function (t) { return t !== f.tema; }));
-    for (var i = 0; i < 9; i++) { var t = resto[i % 5]; var p = partes.filter(function (x) { return x[0] === t; })[0]; if (p) p[1]++; else partes.push([t, 1]); }
+    var f = foco(), partes = [[f.tema, 6]], resto = shuf(TSEL().filter(function (t) { return t !== f.tema; }));
+    for (var i = 0; i < 9; i++) { var t = resto[i % resto.length]; var p = partes.filter(function (x) { return x[0] === t; })[0]; if (p) p[1]++; else partes.push([t, 1]); }
     var lst = armar(function () { var l = [], tx = {}; partes.forEach(function (p) { l = l.concat(elegir(p[0], p[1], null, true, tx)); }); return l; });
     ir(function (e) { vCorrida(e, { titulo: "Test de cierre", lista: lst, tipo: "cierre" }); }, "Test de cierre");
   }
   function vRepaso(el) {
     var v = erroresVencidos().filter(function (e) { return e.tipo !== "esc"; }), ve = erroresVencidos().filter(function (e) { return e.tipo === "esc"; });
-    if (!v.length && !ve.length) { marcar("repaso"); div("card", "<b>No tienes errores por repasar hoy.</b><br>Los errores vuelven a los 1, 3, 7 y 14 días.", el); btn("Ver todos mis errores (" + ST.errores.length + ")", "blk", function () { ir(vErrores, "Mis errores"); }, el); return; }
-    div("card", v.length + " pregunta(s) y " + ve.length + " palabra(s) por repasar. Si aciertas, el repaso se aleja (1, 3, 7, 14 días). Si fallas, vuelve mañana.", el);
+    if (!v.length && !ve.length) { marcar("repaso"); div("card", "<b>No tienes errores por repasar hoy.</b><br>Los errores vuelven a los 1, 2, 4 y 7 días (nada pasa del 14-ene).", el); btn("Ver todos mis errores (" + ST.errores.length + ")", "blk", function () { ir(vErrores, "Mis errores"); }, el); return; }
+    div("card", v.length + " pregunta(s) y " + ve.length + " palabra(s) por repasar. Si aciertas, el repaso se aleja (1, 2, 4, 7 días). Si fallas, vuelve mañana.", el);
     if (v.length) btn("Repasar preguntas (" + Math.min(12, v.length) + ")", "pri blk", function () {
-      var lst = finalizar(shuf(v).slice(0, 12).map(function (e) { var q = copiar(e.q); q.id = e.id; q.repaso = true; return q; }));
+      var lst = finalizar(shuf(v).slice(0, 12).map(function (e) { var q = copiar(e.q); q.id = e.id; conTexto(q); q.repaso = true; return q; }));
       ir(function (x) { vCorrida(x, { titulo: "Repaso de errores", lista: lst, tipo: "repaso" }); }, "Repaso de errores");
     }, el);
     if (ve.length) btn("Repasar palabras escritas (" + ve.length + ")", "blk", function () { ir(function (x) { vEscribir(x, "repaso"); }, "Repaso de palabras"); }, el);
@@ -195,13 +200,14 @@
   /* ---------- correr preguntas ---------- */
   function resaltar(s) { return esc(s).replace(/___/g, '<span class="hueco">&nbsp;&nbsp;</span>'); }
   function vCorrida(el, o) {
-    var lst = o.lista, i = 0, ok = 0, items = [], dudo = false;
+    var lst = o.lista, i = 0, ok = 0, items = [], dudo = false; o.t0 = Date.now();
     if (!lst.length) { div("card", "No hay preguntas disponibles.", el); return; }
     function pregunta() {
       el.innerHTML = ""; dudo = false; var q = lst[i], resp = null;
       div("mut", (o.titulo) + " · " + (i + 1) + " de " + lst.length, el);
       div("prog", "<i style='width:" + Math.round(i / lst.length * 100) + "%'></i>", el);
       if (q.repetida) div("aviso", "Ya viste todas; repasamos las más antiguas.", el);
+      if (q.texto) div("card lect", "<b>Lee el texto</b><br>" + esc(q.texto), el);
       div("q", resaltar(q.q), el); if (q.q_es) div("mut", esc(q.q_es), el);
       var cont = div("", "", el), ops = [];
       q.opciones.forEach(function (op, j) {
@@ -218,6 +224,7 @@
         orden.forEach(function (k) { h += "<p class='exp'><b>" + LET[k] + ") " + esc(q.opciones[k]) + "</b> = " + esc(q.opciones_es[k]) + "<br>" + esc(q.exp[k]) + "</p>"; });
         var otros = [0, 1, 2, 3].filter(function (k) { return orden.indexOf(k) < 0; });
         h += "<details class='exp'><summary>Ver las otras opciones</summary>" + otros.map(function (k) { return "<p><b>" + LET[k] + ") " + esc(q.opciones[k]) + "</b> = " + esc(q.opciones_es[k]) + "<br>" + esc(q.exp[k]) + "</p>"; }).join("") + "</details>";
+        if (q.texto_es) h += "<details class='exp' open><summary>Texto en espa\u00f1ol</summary><p>" + esc(q.texto_es) + "</p></details>";
         fb.innerHTML = h;
         var frase = q.q.indexOf("___") >= 0 ? q.q.replace("___", q.opciones[q.correcta] === "(nada)" ? "" : q.opciones[q.correcta]) : q.q;
         if ("speechSynthesis" in window) btn("🔊 Oír la frase (opcional)", "blk", function () { try { var u = new SpeechSynthesisUtterance(frase.replace(/\s+/g, " ")); u.lang = "en-US"; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch (e) { } }, fb);
@@ -231,6 +238,8 @@
       if (o.tipo === "cierre") marcar("cierre"); if (o.tipo === "repaso") marcar("repaso");
       ST.hist.push({ f: hoy(), dia: ST.dia, tipo: o.tipo, tema: o.tema || "mezcla", n: lst.length, ok: ok, items: items }); if (ST.hist.length > 80) ST.hist = ST.hist.slice(-80);
       guardar();
+      if (HK.fin) { try { HK.fin(o, { ok: ok, n: lst.length, items: items }); } catch (e) { } }
+      if (o.alFin) { o.alFin(el, { ok: ok, n: lst.length, items: items }); return; }
       div("card", "<h2>" + ok + " de " + lst.length + " (" + Math.round(ok / lst.length * 100) + " %)</h2>" + (ok / lst.length < 0.6 ? "<p>Este tema se seguirá repitiendo con ejercicios distintos. Es normal: vas a mejorar.</p>" : "<p>Buen trabajo.</p>"), el);
       var rr = lst.filter(function (x) { return x.repetida; }).length; if (rr) div("aviso", "Ya viste todas; repasamos las más antiguas (" + rr + " de esta serie).", el);
       var fallos = items.filter(function (x) { return !x.ok; });
@@ -241,16 +250,23 @@
     }
     pregunta();
   }
+  var HK = {};   // ganchos que usa juego.js
   function registrar(q, j, okk, dudo, o, items) {
+    if (ST.hoyF !== hoy()) diaHoy();
+    var ex0 = ST.errores.filter(function (e) { return e.id === q.id; })[0], info = { nuevaHoy: !vistaHoy(q.id), antiguo: !!(q.repaso && ex0 && ex0.fecha < hoy()) };
+    registrar0(q, j, okk, dudo, o, items);
+    if (HK.resp) { try { HK.resp(q, okk, info, o); } catch (e) { } }
+  }
+  function registrar0(q, j, okk, dudo, o, items) {
     var t = q.tema; ST.vistas[q.id] = Date.now(); if (ST.hoyIds.indexOf(q.id) < 0) ST.hoyIds.push(q.id);
     if (!ST.stats[t]) ST.stats[t] = { n: 0, ok: 0 }; ST.stats[t].n++; if (okk) ST.stats[t].ok++;
     if (q.regla) { if (!ST.reglas[q.regla]) ST.reglas[q.regla] = { n: 0, ok: 0 }; ST.reglas[q.regla].n++; if (okk) ST.reglas[q.regla].ok++; }
     items.push({ id: q.id, tema: t, regla: q.regla || "", ok: okk, letra: LET[j], texto: q.opciones[j], cLetra: LET[q.correcta], cTexto: q.opciones[q.correcta], dudo: dudo, q: q.q });
     var ex = ST.errores.filter(function (e) { return e.id === q.id; })[0];
-    if (q.repaso && ex) { if (okk) { ex.etapa++; if (ex.etapa >= 4) { ST.errores.splice(ST.errores.indexOf(ex), 1); ST.dominadas++; } else ex.vence = addDias(hoy(), INT[ex.etapa]); } else { ex.etapa = 0; ex.vence = addDias(hoy(), 1); ex.elegidaLetra = LET[j]; ex.elegidaTxt = q.opciones[j]; ex.dudo = dudo; } guardar(); return; }
+    if (q.repaso && ex) { if (okk) { ex.etapa++; if (ex.etapa >= 4) { ST.errores.splice(ST.errores.indexOf(ex), 1); ST.dominadas++; } else ex.vence = venceEn(INT[ex.etapa]); } else { ex.etapa = 0; ex.vence = venceEn(1); ex.elegidaLetra = LET[j]; ex.elegidaTxt = q.opciones[j]; ex.dudo = dudo; } guardar(); return; }
     if (!okk) {
-      var snap = { q: q.q, q_es: q.q_es, opciones: q.opciones, correcta: q.correcta, exp: q.exp, opciones_es: q.opciones_es, tema: t, regla: q.regla || "", gen: !!q.gen };
-      var e = { id: q.id, tema: t, q: snap, elegidaLetra: LET[j], elegidaTxt: q.opciones[j], correctaTxt: q.opciones[q.correcta], dudo: dudo, etapa: 0, vence: addDias(hoy(), 1), fecha: hoy(), veces: (ex ? ex.veces + 1 : 1) };
+      var snap = { q: q.q, q_es: q.q_es, opciones: q.opciones, correcta: q.correcta, exp: q.exp, opciones_es: q.opciones_es, tema: t, regla: q.regla || "", gen: !!q.gen, texto: q.texto, texto_es: q.texto_es, palabra: q.palabra };
+      var e = { id: q.id, tema: t, q: snap, elegidaLetra: LET[j], elegidaTxt: q.opciones[j], correctaTxt: q.opciones[q.correcta], dudo: dudo, etapa: 0, vence: venceEn(1), fecha: hoy(), veces: (ex ? ex.veces + 1 : 1) };
       if (ex) ST.errores[ST.errores.indexOf(ex)] = e; else ST.errores.push(e);
     }
     guardar();
@@ -291,8 +307,8 @@
         if (!ST.stats[it.tema]) ST.stats[it.tema] = { n: 0, ok: 0 }; ST.stats[it.tema].n++; if (okk) ST.stats[it.tema].ok++;
         items.push({ id: "E|" + it.k, tema: it.tema, ok: okk, texto: texto, cTexto: it.resp, dudo: dudo, q: it.q });
         var ex = ST.errores.filter(function (e) { return e.id === "E|" + it.k; })[0];
-        if (okk && ex && modo === "repaso") { ex.etapa++; if (ex.etapa >= 4) { ST.errores.splice(ST.errores.indexOf(ex), 1); ST.dominadas++; } else ex.vence = addDias(hoy(), INT[ex.etapa]); }
-        if (!okk) { var e = { id: "E|" + it.k, tipo: "esc", tema: it.tema, it: it, q: { q: it.q }, elegidaTxt: texto, elegidaLetra: "", correctaTxt: it.resp, dudo: dudo, etapa: 0, vence: addDias(hoy(), 1), fecha: hoy(), veces: (ex ? ex.veces + 1 : 1) }; if (ex) ST.errores[ST.errores.indexOf(ex)] = e; else ST.errores.push(e); }
+        if (okk && ex && modo === "repaso") { ex.etapa++; if (ex.etapa >= 4) { ST.errores.splice(ST.errores.indexOf(ex), 1); ST.dominadas++; } else ex.vence = venceEn(INT[ex.etapa]); }
+        if (!okk) { var e = { id: "E|" + it.k, tipo: "esc", tema: it.tema, it: it, q: { q: it.q }, elegidaTxt: texto, elegidaLetra: "", correctaTxt: it.resp, dudo: dudo, etapa: 0, vence: venceEn(1), fecha: hoy(), veces: (ex ? ex.veces + 1 : 1) }; if (ex) ST.errores[ST.errores.indexOf(ex)] = e; else ST.errores.push(e); }
         guardar();
         fb.innerHTML = "<p class='exp " + (okk ? "ok" : "mal") + "'><b>" + (okk ? "¡Bien!" : "Respuesta: " + esc(it.resp)) + "</b><br>" + esc(it.exp) + "</p>";
         btn(i + 1 < lst.length ? "Siguiente" : "Ver resultado", "pri blk", function () { i++; if (i < lst.length) paso(); else fin(); }, fb);
@@ -310,7 +326,7 @@
     function fin() {
       el.innerHTML = ""; if (modo === "repaso") marcar("repaso"); marcar("escribir_pal");
       ST.hist.push({ f: hoy(), dia: ST.dia, tipo: modo, tema: "T2/T4", n: lst.length, ok: ok, items: items }); guardar();
-      div("card", "<h2>" + ok + " de " + lst.length + "</h2><p>Las palabras falladas vuelven mañana, a los 3, 7 y 14 días.</p>", el);
+      div("card", "<h2>" + ok + " de " + lst.length + "</h2><p>Las palabras falladas vuelven mañana, a los 2, 4 y 7 días.</p>", el);
       items.filter(function (x) { return !x.ok; }).forEach(function (x) { div("card", esc(x.q) + "<br>Escribiste: " + esc(x.texto) + (x.dudo ? " ?" : "") + " · Correcta: <b>" + esc(x.cTexto) + "</b>", el); });
       btn("Otra serie de palabras", "pri blk", function () { vEscribir(el, modo === "repaso" ? "escribir" : modo, soloDificiles); }, el);
       btn("Copiar resultados", "blk", function () { copiarTexto(textoResultados(), this); }, el);
@@ -343,6 +359,7 @@
   /* ---------- resultados, copiar, importar, exportar ---------- */
   function textoResultados() {
     var h = hoy(), L = ["iTEP iPhone · resultados " + h + " (día " + ST.dia + ")"];
+    if (HK.resumen) { try { L.unshift(HK.resumen()); } catch (e) { } }
     var hs = ST.hist.filter(function (x) { return x.f === h; }), tot = 0, okk = 0;
     hs.forEach(function (x) { tot += x.n; okk += x.ok; L.push("- " + x.tipo + " " + x.tema + ": " + x.ok + "/" + x.n); });
     L.push("Total hoy: " + okk + "/" + tot);
@@ -373,7 +390,7 @@
     var n = 0; ids.forEach(function (id) {
       if (ST.errores.some(function (e) { return e.id === id; })) return;
       var q = D.banco.filter(function (x) { return x.id === id; })[0]; if (!q) return;
-      ST.errores.push({ id: id, tema: q.tema, q: { q: q.q, q_es: q.q_es, opciones: q.opciones, correcta: q.correcta, exp: q.exp, opciones_es: q.opciones_es, tema: q.tema, regla: "", gen: false }, elegidaLetra: "", elegidaTxt: "(importado)", correctaTxt: q.opciones[q.correcta], dudo: false, etapa: 0, vence: hoy(), fecha: hoy(), veces: 1 }); n++;
+      ST.errores.push({ id: id, tema: q.tema, q: { q: q.q, q_es: q.q_es, opciones: q.opciones, correcta: q.correcta, exp: q.exp, opciones_es: q.opciones_es, tema: q.tema, regla: "", gen: false, texto: q.texto, texto_es: q.texto_es, palabra: q.palabra }, elegidaLetra: "", elegidaTxt: "(importado)", correctaTxt: q.opciones[q.correcta], dudo: false, etapa: 0, vence: hoy(), fecha: hoy(), veces: 1 }); n++;
     }); guardar(); return n;
   }
   function vJson(el) {
@@ -401,7 +418,7 @@
   /* ---------- arranque ---------- */
   $("#atras").addEventListener("click", atras);
   aplicarTema();
-  window.ITEP = { ST: function () { return ST; }, elegir: elegir, finalizar: finalizar, mediciones: mediciones, home: home, texto: function () { return textoResultados(); }, importarIds: importarIds, KEY: KEY };
+  window.ITEP = { HK: HK, setHome: function (f) { homeF = f; }, diaHoy: diaHoy, guardar: guardar, armar: armar, ir: ir, div: div, btn: btn, esc: esc, hoy: hoy, addDias: addDias, TN: TN, vCorrida: vCorrida, vHome: vHome, vResultados: vResultados, vJson: vJson, vDictado: vDictado, vEscribir: vEscribir, vErrores: vErrores, vLeccion: vLeccion, erroresVencidos: erroresVencidos, copiarTexto: copiarTexto, vistaHoy: vistaHoy, nuevo: nuevo, conTexto: conTexto, addBanco: function (l) { var ids = {}; D.banco.forEach(function (b) { ids[b.id] = 1; }); var n = 0; l.forEach(function (q) { if (!ids[q.id]) { D.banco.push(q); BANKTXT[norm(q.q)] = 1; ids[q.id] = 1; n++; } }); if (n) contCargado = true; return n; }, ST: function () { return ST; }, elegir: elegir, finalizar: finalizar, mediciones: mediciones, home: home, texto: function () { return textoResultados(); }, importarIds: importarIds, KEY: KEY };
   home();
-  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(function () { });
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(function () { });
 })();
