@@ -153,7 +153,7 @@
     btn("📈 Resultados", "", function () { ir(vResultados, "Resultados"); }, g);
     btn("Otro día diferente", "pri blk", function () { ST.dia++; ST.plan = { fecha: hoy(), hechos: {}, foco: calcFoco() }; if (ST.plan.foco.tema === (f.tema) && ST.plan.foco.regla === f.regla) { var rs = (G.REGLAS[f.tema] || []).map(function (x) { return x.id; }); if (rs.length) ST.plan.foco.regla = rs[(rs.indexOf(f.regla) + 1) % rs.length]; } guardar(); home(); }, el);
     div("mut", "«Otro día diferente» empieza un día nuevo: preguntas y orden de opciones nuevos. Si fallas un tema, se sigue repitiendo con ejercicios distintos.", el);
-    btn("☾ Modo oscuro: " + (ST.conf.oscuro ? "sí" : "no"), "blk", function () { ST.conf.oscuro = !ST.conf.oscuro; aplicarTema(); guardar(); home(); }, el);
+    btn("☾ Modo oscuro: " + (ST.conf.oscuro ? "encendido" : "apagado"), "blk", function () { ST.conf.oscuro = !ST.conf.oscuro; aplicarTema(); guardar(); home(); }, el);
   }
   function aplicarTema() { document.body.classList.toggle("osc", !!ST.conf.oscuro); }
 
@@ -180,20 +180,32 @@
   }
   function vRepaso(el) {
     var v = erroresVencidos().filter(function (e) { return e.tipo !== "esc"; }), ve = erroresVencidos().filter(function (e) { return e.tipo === "esc"; });
-    if (!v.length && !ve.length) { marcar("repaso"); div("card", "<b>No tienes errores por repasar hoy.</b><br>Los errores vuelven a los 1, 2, 4 y 7 días (nada pasa del 14-ene).", el); btn("Ver todos mis errores (" + ST.errores.length + ")", "blk", function () { ir(vErrores, "Mis errores"); }, el); return; }
+    if (!v.length && !ve.length) { marcar("repaso"); div("card", "<b>No tienes errores por repasar hoy.</b><br>Los errores vuelven a los 1, 2, 4 y 7 días (nada pasa del 14-ene).", el); btn("Ver todos mis errores (" + ST.errores.length + ")", "blk", function () { ir(vErrores, "Lista de mis errores"); }, el); return; }
     div("card", v.length + " pregunta(s) y " + ve.length + " palabra(s) por repasar. Si aciertas, el repaso se aleja (1, 2, 4, 7 días). Si fallas, vuelve mañana.", el);
     if (v.length) btn("Repasar preguntas (" + Math.min(12, v.length) + ")", "pri blk", function () {
       var lst = finalizar(shuf(v).slice(0, 12).map(function (e) { var q = copiar(e.q); q.id = e.id; conTexto(q); q.repaso = true; return q; }));
       ir(function (x) { vCorrida(x, { titulo: "Repaso de errores", lista: lst, tipo: "repaso" }); }, "Repaso de errores");
     }, el);
     if (ve.length) btn("Repasar palabras escritas (" + ve.length + ")", "blk", function () { ir(function (x) { vEscribir(x, "repaso"); }, "Repaso de palabras"); }, el);
-    btn("Ver todos mis errores (" + ST.errores.length + ")", "blk", function () { ir(vErrores, "Mis errores"); }, el);
+    btn("Ver todos mis errores (" + ST.errores.length + ")", "blk", function () { ir(vErrores, "Lista de mis errores"); }, el);
   }
+  /* FIX-A31 (M2): lista de errores en lenguaje llano (sin codigos ni fechas ISO). Solo cambia lo que se muestra; el guardado no cambia. */
+  var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  function cuando(v) {
+    var h = hoy(); if (!v || v <= h) return "toca repasarlo hoy";
+    var n = Math.round((new Date(v + "T12:00:00") - new Date(h + "T12:00:00")) / 864e5);
+    if (n === 1) return "vuelve mañana"; if (n <= 6) return "vuelve en " + n + " días";
+    var p = v.split("-"); return "vuelve el " + (+p[2]) + " de " + MESES[+p[1] - 1];
+  }
+  function nombreTema(t, esc0) { var n = t === "VOC" ? "Vocabulario" : t === "REA" ? "Lectura" : /^T[1-6]$/.test(t || "") ? "Gramática · " + TN[t].replace(": ", " · ") : (t || "Pregunta"); return (esc0 ? "Escribir palabras · " : "") + n; }
   function vErrores(el) {
     if (!ST.errores.length) { div("card", "Aún no tienes errores guardados.", el); return; }
+    div("mut", "Esta es solo la lista. Para jugarlos toca «Repasar mis errores» en Más o «Jugar ahora». Si aciertas un error 4 veces seguidas, deja de volver.", el);
     ST.errores.slice().reverse().forEach(function (e) {
-      var q = e.q || {};
-      div("card", "<span class='pill'>" + esc(e.tema || "") + "</span> <span class='pill'>etapa " + (e.etapa + 1) + "/4</span> <span class='pill'>vuelve " + esc(e.vence) + "</span><br>" + esc(q.q || e.pregunta || e.id) + "<br><span class='mut'>Elegiste: " + esc(e.elegidaLetra ? e.elegidaLetra + ") " : "") + esc(e.elegidaTxt || "") + (e.dudo ? " ?" : "") + " · Correcta: " + esc(e.correctaTxt || "") + "</span>", el);
+      var q = e.q || {}, ops = q.opciones_es || [], li = e.elegidaLetra ? "ABCD".indexOf(e.elegidaLetra) : -1;
+      var elegEs = li >= 0 && ops[li] ? " (" + esc(ops[li]) + ")" : "", corrEs = ops[q.correcta] ? " (" + esc(ops[q.correcta]) + ")" : "";
+      var elegi = e.elegidaTxt === "(importado)" ? "Viene de tu app anterior" : "Elegiste: " + esc(e.elegidaLetra ? e.elegidaLetra + ") " : "") + esc(e.elegidaTxt || "") + elegEs + (e.dudo ? " ?" : "");
+      div("card", "<span class='pill'>" + esc(nombreTema(e.tema, e.tipo === "esc")) + "</span> <span class='pill'>" + esc(cuando(e.vence)) + "</span><br>" + esc(q.q || e.pregunta || e.id) + (q.q_es ? "<br><span class='mut'>" + esc(q.q_es) + "</span>" : "") + "<br><span class='mut'>" + elegi + " · Correcta: " + esc(e.correctaTxt || "") + corrEs + "</span>", el);
     });
   }
 
@@ -245,7 +257,7 @@
       var fallos = items.filter(function (x) { return !x.ok; });
       fallos.forEach(function (x) { div("card", "<b>" + esc(x.q) + "</b><br>Elegiste " + x.letra + ") " + esc(x.texto) + (x.dudo ? " ?" : "") + "<br>Correcta: " + x.cLetra + ") " + esc(x.cTexto), el); });
       if (o.tipo === "practica") btn("Practicar otra vez (10 nuevas)", "pri blk", function () { lst = armar(function () { return elegir(o.tema, 10, o.regla, false); }); i = 0; ok = 0; items = []; pregunta(); }, el);
-      btn("Copiar resultados", "blk", function () { copiarTexto(textoResultados(), this); }, el);
+      btn("Copiar resultados <small class='mut'>(pégalo en el chat con tu tutor (Kiro))</small>", "blk", function () { copiarTexto(textoResultados(), this); }, el);
       btn("Volver al inicio", "blk", home, el);
     }
     pregunta();
@@ -329,7 +341,7 @@
       div("card", "<h2>" + ok + " de " + lst.length + "</h2><p>Las palabras falladas vuelven mañana, a los 2, 4 y 7 días.</p>", el);
       items.filter(function (x) { return !x.ok; }).forEach(function (x) { div("card", esc(x.q) + "<br>Escribiste: " + esc(x.texto) + (x.dudo ? " ?" : "") + " · Correcta: <b>" + esc(x.cTexto) + "</b>", el); });
       btn("Otra serie de palabras", "pri blk", function () { vEscribir(el, modo === "repaso" ? "escribir" : modo, soloDificiles); }, el);
-      btn("Copiar resultados", "blk", function () { copiarTexto(textoResultados(), this); }, el);
+      btn("Copiar resultados <small class='mut'>(pégalo en el chat con tu tutor (Kiro))</small>", "blk", function () { copiarTexto(textoResultados(), this); }, el);
       btn("Volver al inicio", "blk", home, el);
     }
     paso();
@@ -381,9 +393,9 @@
     h += "<h2>Por regla</h2>"; Object.keys(ST.reglas).forEach(function (r) { var s = ST.reglas[r]; h += "<p>" + esc(RN[r] || r) + ": " + s.ok + "/" + s.n + "</p>"; });
     h += "<p>Errores por repasar: " + ST.errores.length + " · dominados: " + ST.dominadas + "</p>";
     div("card", h, el);
-    btn("Copiar resultados", "pri blk", function () { copiarTexto(textoResultados(), this); }, el);
-    btn("Mis errores", "blk", function () { ir(vErrores, "Mis errores"); }, el);
-    btn("Exportar o importar (JSON)", "blk", function () { ir(vJson, "Exportar / importar"); }, el);
+    btn("Copiar resultados <small class='mut'>(pégalo en el chat con tu tutor (Kiro))</small>", "pri blk", function () { copiarTexto(textoResultados(), this); }, el);
+    btn("Ver la lista de mis errores", "blk", function () { ir(vErrores, "Lista de mis errores"); }, el);
+    btn("Copia de seguridad (texto)", "blk", function () { ir(vJson, "Copia de seguridad"); }, el);
   }
   var CONOCIDOS = ["A-T1-017", "A-T1-010"];
   function importarIds(ids) {
@@ -394,10 +406,10 @@
     }); guardar(); return n;
   }
   function vJson(el) {
-    div("card", "<b>Exportar</b><p class='mut'>Copia este texto y guárdalo (por ejemplo en Notas). Sirve de respaldo si Safari borra los datos.</p>", el);
+    div("card", "<b>Exportar</b><p class='mut'>Copia este texto y guárdalo (por ejemplo en Notas). Es tu copia de seguridad si Safari borra los datos.</p>", el);
     var ta = document.createElement("textarea"); ta.value = JSON.stringify(ST); ta.readOnly = true; el.appendChild(ta);
-    btn("Copiar JSON", "blk", function () { copiarTexto(ta.value, this); }, el);
-    div("card", "<b>Importar</b><p class='mut'>Pega aquí un JSON de esta app, o el texto de «Copiar resultados» de la app diaria (se buscan los códigos como A-T1-017 y se agregan a tus errores).</p>", el);
+    btn("Copiar la copia de seguridad", "blk", function () { copiarTexto(ta.value, this); }, el);
+    div("card", "<b>Importar</b><p class='mut'>Pega aquí la copia de seguridad de esta app, o el texto de «Copiar resultados» de la app diaria (se buscan las preguntas falladas y se agregan a tus errores).</p>", el);
     var t2 = document.createElement("textarea"); t2.placeholder = "Pega aquí"; el.appendChild(t2);
     var msg = div("mut", "", el);
     btn("Importar", "pri blk", function () {
@@ -409,9 +421,10 @@
         ST = j; var b = nuevo(); for (var k in b) if (!(k in ST)) ST[k] = b[k]; guardar();
         msg.textContent = "Importado: " + nuevos + " errores nuevos, " + ya + " ya estaban. Avance reemplazado."; return; } } catch (e) { }
       var ids = v.match(/\b[ABC]-(?:T[1-6]|VOC|REA)-\d{3}\b/g) || []; ids = ids.filter(function (x, i) { return ids.indexOf(x) === i; });
-      msg.textContent = ids.length ? "Se encontraron " + ids.length + " códigos; se agregaron " + importarIds(ids) + " a tus errores (los que ya estaban o no existen se omiten)." : "No se encontró un JSON válido ni códigos de pregunta.";
+      msg.textContent = ids.length ? "Se encontraron " + ids.length + " preguntas falladas; se agregaron " + importarIds(ids) + " a tus errores (las que ya estaban o no existen se omiten)." : "No se encontró una copia de seguridad válida ni preguntas falladas.";
     }, el);
-    btn("Traer errores conocidos (Día 1 y Día 3)", "blk", function () { msg.textContent = "Se agregaron " + importarIds(CONOCIDOS) + " errores conocidos (A-T1-017 y A-T1-010). Los del Día 3 se pueden traer pegando el texto de la app diaria."; }, el);
+    div("mut", "«Traer errores conocidos» añade a tus errores 2 preguntas que fallaste en la app anterior (Día 1), para que las repases aquí. Las del Día 3 se traen pegando el texto de la app diaria.", el);
+    btn("Traer errores conocidos (Día 1 y Día 3)", "blk", function () { msg.textContent = "Se agregaron " + importarIds(CONOCIDOS) + " errores conocidos (los que ya estaban no se repiten)."; }, el);
     btn("Borrar mi avance de esta app", "blk", function () { if (confirm("¿Borrar todo el avance de esta app? No se puede deshacer.")) { ST = nuevo(); guardar(); location.reload(); } }, el);
   }
 

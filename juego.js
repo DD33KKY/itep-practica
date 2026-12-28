@@ -131,7 +131,7 @@
     if (tipo === "rescate") { nombre = "Repasar mis errores"; f = function () { return conVR(1, function () { return completa(rescateQs(4), 4, t); }); }; }
     else if (tipo === "mix") { nombre = "Repaso mixto"; jt = rescateQs(1).length ? "mix" : "debil"; f = function () { return conVR(2, function () { return completa(rescateQs(2), 3, t); }); }; }
     else if (tipo === "repaso") { nombre = "Repaso de lo ya visto"; f = function () { return conVR(2, function () { return completa(viejas(3), 3, t); }); }; }
-    else { nombre = "Tu tema más flojo"; jt = "debil"; f = function () { return conVR(2, function () { return completa([], 3, t); }); }; }
+    else { nombre = TEMAS.some(function (x) { var z = ST().stats[x]; return z && z.n >= 3; }) ? "Tu tema más flojo" : "Repaso mixto"; jt = "debil"; f = function () { return conVR(2, function () { return completa([], 3, t); }); }; }
     var lista = I.armar(f);
     recientes.unshift(moldes(lista)); recientes.length = Math.min(recientes.length, 2);
     g.vr = (g.vr || 0) + 1;
@@ -155,10 +155,10 @@
       resultado(el, res, o);
       if (i + 1 < plan.length) I.btn("Siguiente partida (" + (i + 2) + " de " + plan.length + ")", "pri blk", function () { corre(plan, i + 1); }, el);
       else I.btn("Jugar otra partida de 5", "pri blk", jugarAhora, el);
-      I.btn("Copiar resultados (1 vez al día, pégalo en el chat)", "blk", function () { I.copiarTexto(I.texto(), this); }, el);
+      I.btn("Copiar resultados <small class='mut'>(1 vez al día; pégalo en el chat con tu tutor (Kiro))</small>", "blk", function () { I.copiarTexto(I.texto(), this); }, el);
       I.btn(i + 1 < plan.length ? "Terminar por hoy" : "Volver al inicio", "blk", I.home, el);
     };
-    I.ir(function (e) { I.vCorrida(e, o); }, "Partida " + (i + 1), i > 0);
+    I.ir(function (e) { I.vCorrida(e, o); }, plan.length > 1 ? "Partida " + (i + 1) + " de " + plan.length : "Partida 1", i > 0);
   }
   function jefe(t) {
     seg = 0; I.diaHoy(); var lst = I.armar(function () { return I.elegir(t, 10, null, false); });
@@ -192,16 +192,17 @@
   }
   function vRetos(el) {
     var m = mision(), hayErr = ST().errores.some(function (e) { return e.tipo !== "esc"; });
-    I.div("mut", "Cada día hay 3 retos fáciles. Se borran solos mañana y salen otros tres.", el);
-    I.div("card", (m.a ? "✅ " : "⬜ ") + "<b>" + (hayErr ? "Repasar mis errores" : "Repaso de lo ya visto") + "</b><br><span class='mut'>Juega una partida con «Jugar ahora» o «Repasar mis errores».</span>", el);
-    I.div("card", (m.b ? "✅ " : "⬜ ") + "<b>Practicar tu tema más flojo</b><br><span class='mut'>Una partida de 5 preguntas del tema donde más fallas.</span>", el);
-    I.div("card", (m.c ? "✅ " : "⬜ ") + "<b>Acertar 5 seguidas</b><br><span class='mut'>5 respuestas buenas sin fallar ninguna entre medias.</span>", el);
+    I.div("mut", "Cada día hay 3 retos fáciles. Se borran solos mañana y salen otros tres. Toca uno para jugarlo.", el);
+    function reto(hecho, titulo, expl, fn) { return I.btn((hecho ? "✅ " : "⬜ ") + "<b>" + titulo + "</b><br><span class='mut'>" + expl + "</span>", "blk item", fn, el); }
+    reto(m.a, hayErr ? "Repasar mis errores" : "Repaso de lo ya visto", "Juega una partida de 5 preguntas.", function () { seg = 0; corre(["rescate"], 0); });
+    reto(m.b, "Practicar tu tema más flojo", "Una partida de 5 preguntas del tema donde más fallas.", function () { seg = 0; corre(["debil"], 0); });
+    reto(m.c, "Acertar 5 seguidas", "5 respuestas buenas sin fallar ninguna entre medias. Se logra en cualquier partida.", jugarAhora);
   }
   /* ---------- guia de 3 pantallas (primera vez y boton "¿Cómo funciona?") ---------- */
   var GUIA = [
     { t: "1 de 3 · ¿Qué es esto?", h: "<p><b>Es un juego para repasar inglés.</b></p><p>Cada partida tiene <b>5 preguntas</b> y dura unos 3 minutos.</p><p>Tocas la respuesta. La app te dice si acertaste y te explica en español.</p><p>Juega un ratito, varias veces al día. Así te acuerdas de todo.</p>" },
-    { t: "2 de 3 · Puntos, racha y retos", h: "<p><b>Puntos:</b> ganas puntos cuando aciertas una pregunta que no habías visto hoy.</p><p><b>Racha:</b> son los días seguidos en que jugaste. Si un día no juegas, no pasa nada: se te perdona un día.</p><p><b>Retos del día:</b> son 3 cosas fáciles (repasar tus errores, practicar tu tema más flojo y acertar 5 seguidas). En el inicio ves «Hoy llevas 1 de 3 retos».</p>" },
-    { t: "3 de 3 · Tus errores", h: "<p><b>Si fallas, no pasa nada.</b> Esa pregunta vuelve más tarde (al día siguiente y luego a los 2, 4 y 7 días) para que la repases. «Jugar ahora» las pone primero.</p><p><b>Una vez al día</b> toca «Copiar resultados» y pégalo en el chat. Así veo qué te cuesta.</p><p>Guarda también una copia de seguridad en Más → Respaldo, por si Safari borra los datos.</p>" }
+    { t: "2 de 3 · Puntos, racha y retos", h: "<p><b>Puntos:</b> ganas puntos cuando aciertas una pregunta que no habías visto hoy.</p><p><b>Racha:</b> son los días seguidos en que jugaste. Si un día no juegas, no pasa nada: se te perdona un día.</p><p><b>Retos del día:</b> son 3 cosas fáciles (repasar tus errores, practicar tu tema más flojo y acertar 5 seguidas). En el inicio ves, por ejemplo, «Hoy llevas 0 de 3 retos».</p>" },
+    { t: "3 de 3 · Tus errores", h: "<p><b>Si fallas, no pasa nada.</b> Esa pregunta vuelve más tarde (al día siguiente y luego a los 2, 4 y 7 días) para que la repases. «Jugar ahora» las pone primero.</p><p><b>Una vez al día</b> toca «Copiar resultados» y pégalo en el chat con tu tutor (Kiro). Así él ve qué te cuesta.</p><p>Guarda también una copia de seguridad (texto) en Más → Respaldo, por si Safari borra los datos.</p>" }
   ];
   function cierraGuia() { G().guia = 1; I.guardar(); I.home(); }
   function vGuia(el, n) {
@@ -217,38 +218,71 @@
 
   function vInicio(el) {
     I.diaHoy(); migrar(); seg = 0;
-    var m = mision(), n = diasAlExamen();
-    I.div("card resumen", "<b>Hoy llevas " + (m.a + m.b + m.c) + " de 3 retos</b><br>Racha: <b>" + racha() + "</b> día(s) seguido(s)<br>" + (n > 0 ? "Faltan <b>" + n + "</b> días para el examen" : n === 0 ? "<b>¡Hoy es el examen! Tú puedes.</b>" : "El examen ya pasó"), el);
+    var m = mision(), n = diasAlExamen(), ne = rescateQs(999).length;
+    I.div("card resumen", "<b>Hoy llevas " + (m.a + m.b + m.c) + " de 3 retos</b><br>Racha: <b>" + racha() + "</b> día(s) seguido(s)<br>" + (ne ? "Tienes <b>" + ne + "</b> " + (ne === 1 ? "error" : "errores") + " para repasar hoy<br>" : "") + (n > 0 ? "Faltan <b>" + n + "</b> días para el examen" : n === 0 ? "<b>¡Hoy es el examen! Tú puedes.</b>" : "El examen ya pasó"), el);
     I.btn("<span class='gran'>Jugar ahora</span><small>5 preguntas · la app elige la mejor para ti</small>", "pri blk grande", jugarAhora, el);
     I.div("sub", "<b>O elige cuánto tiempo tienes:</b>", el);
     [3, 10, 20].forEach(function (mm) { I.btn("<b>Tengo " + mm + " minutos</b><br><small>" + PLANES[mm].length + " partida" + (PLANES[mm].length > 1 ? "s" : "") + " de 5 preguntas</small>", "blk medio", function () { sesion(mm); }, el); });
     I.btn("¿Cómo funciona?", "blk", abrirGuia, el);
-    I.btn("Copiar resultados <small class='mut'>(1 vez al día, pégalo en el chat)</small>", "blk", function () { I.copiarTexto(I.texto(), this); }, el);
+    I.btn("Copiar resultados <small class='mut'>(1 vez al día; pégalo en el chat con tu tutor (Kiro))</small>", "blk", function () { I.copiarTexto(I.texto(), this); }, el);
     I.btn("Más <small class='mut'>(tarjetas, escribir, dictado, respaldo…)</small>", "blk", function () { I.ir(vMas, "Más"); }, el);
   }
   function vTemas(el) {
     I.div("mut", "Cada tema tiene una lección corta y después 10 preguntas.", el);
     TEMAS.forEach(function (t) { I.btn(I.esc(I.TN[t]), "blk", function () { I.ir(function (e) { I.vLeccion(e, t); }, I.TN[t]); }, el); });
   }
+  /* FIX-A31 (M1): tarjetas de PALABRAS sacadas del contenido VOC ya integrado (regla C-VOC-T1: palabra inglesa + su traduccion). No se inventa ningun dato. */
+  var tVistas = {};
+  function parejas() {
+    var o = {}, l = [];
+    D.banco.forEach(function (q) { if (q.regla === "C-VOC-T1" && q.palabra && q.opciones && q.opciones_es && q.opciones[q.correcta] === q.palabra && q.opciones_es[q.correcta] && !o[q.palabra]) { o[q.palabra] = 1; l.push({ en: q.palabra, es: q.opciones_es[q.correcta] }); } });
+    return l;
+  }
+  function vTarjetas(el) {
+    var todas = parejas();
+    if (todas.length < 10) { I.div("card", "Las palabras todavía se están cargando. Espera unos segundos y vuelve a tocar «Tarjetas de vocabulario».", el); return; }
+    var libres = todas.filter(function (p) { return !tVistas[p.en]; });
+    if (libres.length < 10) { tVistas = {}; libres = todas; }
+    var lst = sh(libres).slice(0, 10).map(function (p) { p.dir = Math.random() < 0.5 ? "en" : "es"; tVistas[p.en] = 1; return p; });
+    var i = 0, sabia = 0;
+    function paso() {
+      el.innerHTML = ""; var p = lst[i];
+      I.div("mut", "Tarjeta " + (i + 1) + " de " + lst.length, el);
+      I.div("prog", "<i style='width:" + Math.round(i / lst.length * 100) + "%'></i>", el);
+      I.div("card flip", p.dir === "en" ? "¿Qué significa en español?<br><b>" + I.esc(p.en) + "</b>" : "¿Cómo se dice en inglés?<br><b>" + I.esc(p.es) + "</b>", el);
+      var fb = I.div("", "", el);
+      I.btn("Ver la respuesta", "pri blk", function () {
+        this.remove(); fb.innerHTML = "<div class='card flip'><b>" + I.esc(p.dir === "en" ? p.es : p.en) + "</b><br><span class='mut'>" + I.esc(p.en) + " = " + I.esc(p.es) + "</span></div>";
+        I.btn("Lo sabía", "blk", function () { sabia++; sig(); }, fb); I.btn("No lo sabía", "blk", sig, fb);
+      }, fb);
+    }
+    function sig() { i++; if (i < lst.length) paso(); else fin(); }
+    function fin() {
+      el.innerHTML = ""; I.div("card", "<h2>Sabías " + sabia + " de " + lst.length + " palabras</h2><p class='mut'>Las tarjetas no guardan nada: son solo para practicar.</p>", el);
+      I.btn("Otras 10 palabras", "pri blk", function () { vTarjetas(el); }, el);
+      I.btn("Volver al inicio", "blk", I.home, el);
+    }
+    paso();
+  }
   function item(el, titulo, expl, fn) { return I.btn("<b>" + titulo + "</b><br><span class='mut'>" + expl + "</span>", "blk item", fn, el); }
   function vMas(el) {
     I.div(null, "<h3>Jugar y repasar</h3>", el);
-    item(el, "Repasar mis errores", "Una partida de 5 con preguntas que fallaste antes.", function () { seg = 0; corre(["rescate"], 0); });
+    item(el, "Repasar mis errores", rescateQs(1).length ? "Juegas una partida de 5 con preguntas que fallaste antes." : "Ahora no tienes errores por repasar: sin errores, juegas un repaso de lo ya visto.", function () { seg = 0; corre(["rescate"], 0); });
     item(el, "Mis 3 retos de hoy", "Ve qué retos ya hiciste hoy.", function () { I.ir(vRetos, "Mis 3 retos de hoy"); });
     item(el, "Examen del tema", "10 preguntas de un tema. Al final te da una medalla. No bloquea nada.", function () { I.ir(vJefes, "Examen del tema"); });
     I.div(null, "<h3>Practicar de otra forma</h3>", el);
-    item(el, "Tarjetas de vocabulario", "Ves una palabra, piensas la respuesta y miras si acertaste. Unos 5 minutos.", function () { I.ir(function (e) { I.vEscribir(e, "tarjetas"); }, "Tarjetas"); });
+    item(el, "Tarjetas de vocabulario", "10 palabras: ves una en inglés o en español, piensas cómo se dice en el otro idioma y miras la respuesta. Unos 5 minutos.", function () { I.ir(vTarjetas, "Tarjetas de vocabulario"); });
     item(el, "Escribir palabras", "Tú escribes la respuesta (plurales, pasados…). No hay opciones para elegir.", function () { I.ir(function (e) { I.vEscribir(e, "escribir"); }, "Escribir palabras"); });
     item(el, "Dictado", "Escuchas una frase en inglés y la escribes. Practica Listening (escuchar).", function () { I.ir(I.vDictado, "Dictado"); });
     item(el, "Practicar un tema", "Tema 1 al 6, vocabulario o lectura: lección corta y 10 preguntas.", function () { I.ir(vTemas, "Practicar un tema"); });
     item(el, "Plan clásico de 60 minutos", "El plan largo de antes: repaso, lección, escribir y test. No cuenta para racha, retos ni puntos.", function () { I.ir(I.vHome, "Plan clásico"); });
     I.div(null, "<h3>Mi avance</h3>", el);
     item(el, "Cómo voy por sección del examen", "Barras con tus aciertos en gramática, vocabulario, lectura y más.", function () { I.ir(vDominio, "Cómo voy"); });
-    item(el, "Mis resultados", "Tus aciertos por tema.", function () { I.ir(I.vResultados, "Resultados"); });
-    item(el, "Mis errores", "La lista de preguntas que fallaste y cuándo vuelven.", function () { I.ir(I.vErrores, "Mis errores"); });
+    item(el, "Mis resultados", "Tus aciertos por tema y por regla, y el botón para copiar resultados.", function () { I.ir(I.vResultados, "Resultados"); });
+    item(el, "Ver la lista de mis errores", "Solo la lista (no es un juego): qué preguntas fallaste y cuándo vuelven. Para jugarlas toca «Repasar mis errores».", function () { I.ir(I.vErrores, "Lista de mis errores"); });
     I.div(null, "<h3>Guardar y ajustes</h3>", el);
-    item(el, "Respaldo: guardar o importar mi avance", "Copia tu avance y guárdalo en Notas. Hazlo a menudo, por si Safari borra los datos de la app.", function () { I.ir(I.vJson, "Respaldo"); });
-    item(el, "Modo oscuro: " + (ST().conf.oscuro ? "sí" : "no"), "Cambia los colores para leer de noche.", function () { ST().conf.oscuro = !ST().conf.oscuro; document.body.classList.toggle("osc", !!ST().conf.oscuro); I.guardar(); I.ir(vMas, "Más", true); });
+    item(el, "Respaldo: copia de seguridad (texto)", "Copia tu avance como texto y guárdalo en Notas. Hazlo a menudo, por si Safari borra los datos de la app.", function () { I.ir(I.vJson, "Respaldo"); });
+    item(el, "Modo oscuro: " + (ST().conf.oscuro ? "encendido" : "apagado"), "Cambia los colores para leer de noche.", function () { ST().conf.oscuro = !ST().conf.oscuro; document.body.classList.toggle("osc", !!ST().conf.oscuro); I.guardar(); I.ir(vMas, "Más", true); });
     item(el, "¿Cómo funciona?", "Vuelve a ver la guía de 3 pantallas.", abrirGuia);
   }
   function vJefes(el) {
