@@ -93,14 +93,49 @@
     for (var k = 0; k < 4 && out.length < n; k++) I.elegir(t, n - out.length + 1, null, true).forEach(function (q) { if (out.length < n && !ids[q.id] && !(q.palabra && pal[q.palabra])) { ids[q.id] = 1; if (q.palabra) pal[q.palabra] = 1; out.push(q); } });
     return out;
   }
+  /* FIX-A29 (H1): cada partida lleva VOC y REA sin depender de stats (2 de 5; 1 de 5 en el rescate lleno de errores). El orden alterna con g.vr. Solo se AÑADE el campo g.vr. */
+  function vrQs(k, base) {
+    var g = G(), ids = {}, pal = {}, out = [], orden = (g.vr || 0) % 2 ? ["REA", "VOC"] : ["VOC", "REA"];
+    base.forEach(function (q) { ids[q.id] = 1; if (q.palabra) pal[q.palabra] = 1; });
+    var kinds = k >= 2 ? orden : [orden[0]];
+    kinds.forEach(function (t) {
+      I.elegir(t, 4, null, false).some(function (q) {
+        if (ids[q.id] || (q.palabra && pal[q.palabra])) return false;
+        ids[q.id] = 1; if (q.palabra) pal[q.palabra] = 1; out.push(q); return true;
+      });
+    });
+    return out;
+  }
+  /* FIX-A29 (M2): moldes. Maximo 2 preguntas del mismo molde por partida y ningun molde en 3 partidas seguidas. Solo T2/T6 por regla; "cont" y "plural" por su frase. */
+  var recientes = [];
+  function molde(q) {
+    var r = q.regla || "";
+    if (r === "plural") return "plural|" + String(q.q).replace(/^One [^.]*\.\s*/, "");
+    if (r === "cont") return "cont|" + q.q;
+    return q.tema === "T2" || q.tema === "T6" ? r : null;
+  }
+  function moldes(l) { var c = {}; l.forEach(function (q) { var m = molde(q); if (m) c[m] = (c[m] || 0) + 1; }); return c; }
+  function moldeOk(l) {
+    var c = moldes(l), k;
+    for (k in c) { if (c[k] > 2) return false; if (recientes.length >= 2 && recientes[0][k] && recientes[1][k]) return false; }
+    return true;
+  }
+  function conVR(k, baseF) {
+    var mejor = null;
+    for (var t = 0; t < 60; t++) { var b = baseF(), l = b.concat(vrQs(k, b)); if (!mejor) mejor = l; if (moldeOk(l)) return l; }
+    return mejor;
+  }
   function mk(tipo, r) {
-    var t = debil(r), nombre, jt = tipo, f;
+    var t = debil(r), nombre, jt = tipo, f, g = G();
     if (tipo === "rescate" && !rescateQs(1).length) tipo = jt = "repaso";
-    if (tipo === "rescate") { nombre = "Rescate de errores"; f = function () { return completa(rescateQs(5), 5, t); }; }
-    else if (tipo === "mix") { nombre = "Mezcla"; jt = rescateQs(1).length ? "mix" : "debil"; f = function () { return completa(rescateQs(2), 5, t); }; }
-    else if (tipo === "repaso") { nombre = "Repaso"; f = function () { return completa(viejas(5), 5, t); }; }
-    else { nombre = "Tema flojo"; jt = "debil"; f = function () { return completa([], 5, t); }; }
-    return { lista: I.armar(f), nombre: nombre, jt: jt, tema: jt === "debil" ? t : undefined };
+    if (tipo === "rescate") { nombre = "Rescate de errores"; f = function () { return conVR(1, function () { return completa(rescateQs(4), 4, t); }); }; }
+    else if (tipo === "mix") { nombre = "Mezcla"; jt = rescateQs(1).length ? "mix" : "debil"; f = function () { return conVR(2, function () { return completa(rescateQs(2), 3, t); }); }; }
+    else if (tipo === "repaso") { nombre = "Repaso"; f = function () { return conVR(2, function () { return completa(viejas(3), 3, t); }); }; }
+    else { nombre = "Tema flojo"; jt = "debil"; f = function () { return conVR(2, function () { return completa([], 3, t); }); }; }
+    var lista = I.armar(f);
+    recientes.unshift(moldes(lista)); recientes.length = Math.min(recientes.length, 2);
+    g.vr = (g.vr || 0) + 1;
+    return { lista: lista, nombre: nombre, jt: jt, tema: jt === "debil" ? t : undefined };
   }
   var PLANES = { 3: ["mix"], 10: ["rescate", "debil", "repaso"], 20: ["rescate", "debil", "repaso", "rescate", "debil", "repaso"] };
 
@@ -154,6 +189,7 @@
     I.div(null, "<h2>¿Cuánto tiempo tienes?</h2>", el);
     var gr = I.div("tiempo", "", el);
     [3, 10, 20].forEach(function (mm) { I.btn("<b>" + mm + " min</b><br><small>" + PLANES[mm].length * 5 + " preguntas</small>", "pri", function () { sesion(mm); }, gr); });
+    I.btn("Tarjetas de vocabulario · repasar 5 min", "blk", function () { I.ir(function (e) { I.vEscribir(e, "tarjetas"); }, "Tarjetas"); }, el);
     I.div("card", "<b>Misión de hoy</b> (" + (m.a + m.b + m.c) + "/3)<br>" + (m.a ? "✅ " : "⬜ ") + (hayErr ? "1 partida de rescate" : "1 partida de repaso") + "<br>" + (m.b ? "✅ " : "⬜ ") + "1 partida del tema más flojo<br>" + (m.c ? "✅ " : "⬜ ") + "5 aciertos seguidos", el);
     I.div("card", "<b>Dominio por sección iTEP</b>" + dominio(), el);
     I.div("aviso", "Safari puede borrar los datos de la app. Usa «Copiar resultados» y el respaldo (Más → Respaldo) a menudo y guárdalos en Notas.", el);
