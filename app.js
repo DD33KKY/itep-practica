@@ -123,7 +123,8 @@
   var vista = null, pila = [];
   function ir(f, titulo, sinPila) { if (vista && !sinPila) pila.push(vista); vista = { f: f, t: titulo }; pintar(); }
   function atras() { var v = pila.pop(); if (v) { vista = v; pintar(); } else home(); }
-  function pintar() { $("#titulo").textContent = vista.t; $("#atras").hidden = vista.f === homeF; $("#app").innerHTML = ""; window.scrollTo(0, 0); vista.f($("#app")); }
+  var corriendo = false;   // PATH-1: true mientras hay una partida o leccion en curso (no recargar la pagina)
+  function pintar() { corriendo = false; $("#titulo").textContent = vista.t; $("#atras").hidden = vista.f === homeF; $("#app").innerHTML = ""; window.scrollTo(0, 0); vista.f($("#app")); }
   var homeF = vHome;
   function home() { pila = []; vista = { f: homeF, t: "iTEP diario" }; pintar(); }
   function btn(txt, cls, fn, el) { var b = document.createElement("button"); b.className = cls || ""; b.innerHTML = txt; b.addEventListener("click", fn); if (el) el.appendChild(b); return b; }
@@ -212,7 +213,7 @@
   /* ---------- correr preguntas ---------- */
   function resaltar(s) { return esc(s).replace(/___/g, '<span class="hueco">&nbsp;&nbsp;</span>'); }
   function vCorrida(el, o) {
-    var lst = o.lista, i = 0, ok = 0, items = [], dudo = false; o.t0 = Date.now();
+    var lst = o.lista, i = 0, ok = 0, items = [], dudo = false; o.t0 = Date.now(); corriendo = true;
     if (!lst.length) { div("card", "No hay preguntas disponibles.", el); return; }
     function pregunta() {
       el.innerHTML = ""; dudo = false; var q = lst[i], resp = null;
@@ -245,7 +246,7 @@
       }
     }
     function fin() {
-      el.innerHTML = ""; var med = mediciones(lst);
+      el.innerHTML = ""; corriendo = false; var med = mediciones(lst);
       if (o.tipo === "practica") { ST.sets[o.tema] = (ST.sets[o.tema] || 0) + 1; if (foco().tema === o.tema) marcar("tema"); }
       if (o.tipo === "cierre") marcar("cierre"); if (o.tipo === "repaso") marcar("repaso");
       ST.hist.push({ f: hoy(), dia: ST.dia, tipo: o.tipo, tema: o.tema || "mezcla", n: lst.length, ok: ok, items: items }); if (ST.hist.length > 80) ST.hist = ST.hist.slice(-80);
@@ -431,7 +432,7 @@
   /* ---------- arranque ---------- */
   $("#atras").addEventListener("click", atras);
   aplicarTema();
-  window.ITEP = { HK: HK, setHome: function (f) { homeF = f; }, diaHoy: diaHoy, guardar: guardar, armar: armar, ir: ir, div: div, btn: btn, esc: esc, hoy: hoy, addDias: addDias, TN: TN, vCorrida: vCorrida, vHome: vHome, vResultados: vResultados, vJson: vJson, vDictado: vDictado, vEscribir: vEscribir, vErrores: vErrores, vLeccion: vLeccion, erroresVencidos: erroresVencidos, copiarTexto: copiarTexto, vistaHoy: vistaHoy, nuevo: nuevo, conTexto: conTexto, addBanco: function (l) { var ids = {}; D.banco.forEach(function (b) { ids[b.id] = 1; }); var n = 0; l.forEach(function (q) { if (!ids[q.id]) { D.banco.push(q); BANKTXT[norm(q.q)] = 1; ids[q.id] = 1; n++; } }); if (n) contCargado = true; return n; }, ST: function () { return ST; }, elegir: elegir, finalizar: finalizar, mediciones: mediciones, home: home, texto: function () { return textoResultados(); }, importarIds: importarIds, KEY: KEY };
+  window.ITEP = { ocupado: function (v) { if (v !== undefined) corriendo = !!v; return corriendo; }, HK: HK, setHome: function (f) { homeF = f; }, diaHoy: diaHoy, guardar: guardar, armar: armar, ir: ir, div: div, btn: btn, esc: esc, hoy: hoy, addDias: addDias, TN: TN, vCorrida: vCorrida, vHome: vHome, vResultados: vResultados, vJson: vJson, vDictado: vDictado, vEscribir: vEscribir, vErrores: vErrores, vLeccion: vLeccion, erroresVencidos: erroresVencidos, copiarTexto: copiarTexto, vistaHoy: vistaHoy, nuevo: nuevo, conTexto: conTexto, addBanco: function (l) { var ids = {}; D.banco.forEach(function (b) { ids[b.id] = 1; }); var n = 0; l.forEach(function (q) { if (!ids[q.id]) { D.banco.push(q); BANKTXT[norm(q.q)] = 1; ids[q.id] = 1; n++; } }); if (n) contCargado = true; return n; }, ST: function () { return ST; }, elegir: elegir, finalizar: finalizar, mediciones: mediciones, home: home, texto: function () { return textoResultados(); }, importarIds: importarIds, KEY: KEY };
   home();
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(function () { });
 })();

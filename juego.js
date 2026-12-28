@@ -291,27 +291,33 @@
     TEMAS.forEach(function (t) { var x = j[t]; I.btn("<b>" + I.esc(I.TN[t]) + "</b><br><small class='mut'>" + (x ? (x.m || "sin medalla") + " · tu mejor: " + x.mejor + " de 10" : "todavía no lo has hecho") + "</small>", "blk item", function () { jefe(t); }, el); });
   }
 
-  /* ---------- aviso de version nueva (service worker) ---------- */
+  /* ---------- version nueva (service worker, PATH-1) ----------
+     El sw nuevo se instala solo, toma el control y la pagina se recarga UNA vez. Si hay una partida o leccion en curso, no se recarga:
+     se muestra el aviso con el boton Actualizar. Se busca version al abrir, al volver a primer plano y al recuperar internet. */
   function avisoVersion() {
     if (document.getElementById("ver-nueva")) return;
     var b = document.createElement("div"); b.id = "ver-nueva"; b.className = "aviso verbar";
-    b.innerHTML = "Hay una versión nueva. Ciérrala y ábrela de nuevo, o toca Actualizar. ";
+    b.innerHTML = "Hay una versión nueva. Cuando termines esta partida, toca Actualizar. ";
     var bt = document.createElement("button"); bt.textContent = "Actualizar"; bt.className = "pri";
-    bt.addEventListener("click", function () {
-      navigator.serviceWorker.getRegistration().then(function (r) {
-        navigator.serviceWorker.addEventListener("controllerchange", function () { location.reload(); });
-        if (r && r.waiting) r.waiting.postMessage("SKIP"); else location.reload();
-      });
-    });
+    bt.addEventListener("click", function () { location.reload(); });
     b.appendChild(bt); document.body.insertBefore(b, document.body.firstChild);
   }
   function vigilarSW() {
     if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
+    var tenia = !!navigator.serviceWorker.controller, recargado = false;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!tenia) { tenia = true; return; }   // primera instalacion: no hay version vieja que cambiar
+      if (recargado) return;
+      if (I.ocupado()) { avisoVersion(); return; }
+      recargado = true; location.reload();
+    });
     navigator.serviceWorker.ready.then(function (reg) {
-      function ver() { if (reg.waiting && navigator.serviceWorker.controller) avisoVersion(); }
-      ver();
+      function ver() { if (reg.waiting && navigator.serviceWorker.controller) { if (I.ocupado()) avisoVersion(); else reg.waiting.postMessage("SKIP"); } }
+      function buscar() { try { reg.update().catch(function () { }); } catch (e) { } }
+      ver(); buscar();
       reg.addEventListener("updatefound", function () { var w = reg.installing; if (w) w.addEventListener("statechange", function () { if (w.state === "installed") ver(); }); });
-      try { reg.update(); } catch (e) { }
+      document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") buscar(); });
+      window.addEventListener("online", buscar);
     });
   }
   /* contenido nuevo (contenido.js, lo emite build_app.py solo si existe): carga perezosa tras el arranque */
